@@ -119,6 +119,10 @@ float MyGetDistance(float x1, float y1, float x2, float y2);
 bool MyIsCanHurtMe(float area, float x, float y);
 char *MyGetUnitName(HUNIT hUnit);
 
+
+bool MyIsItemUseable(HITEM hitem, DWORD i); // 物品可否使用 物品，物品栏位置0-5
+bool MyIsSkillUseable(DWORD skill); // 技能可否使用
+
 DWORD JGetUnitArray(DWORD &Sz);
 DWORD GetUnitSlotItemID(HUNIT myUnit, DWORD slotoffset);
 void TextPrint(const char *szText, float fDuration = 3.0f);

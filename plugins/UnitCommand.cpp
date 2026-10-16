@@ -2,6 +2,7 @@
 #include "common.h"
 #include <memory>
 #include <map>
+#include <cmath>
 
 #include "cooldowndraw.h"
 // spdlog
@@ -19,8 +20,36 @@ bool IsInGame();
 
 static std::map<DWORD, DWORD> units;
 
+// 给出两个点，从两点决定的直线上取一个距离起点为指定值的点返回
+// (x1,y1) 为起点，(x2,y2) 只用于确定直线方向；dis 为距起点的距离（可为负，表示反向延长）
+Location GetLocFromLineBetween2Point(float x1, float y1, float x2, float y2, float dis)
+{
+	Location ret;
+	ret.X = x1;
+	ret.Y = y1;
+	ret.Z = 0.0f;
+
+	const float dx = x2 - x1;
+	const float dy = y2 - y1;
+	const float len = std::sqrt(dx * dx + dy * dy);
+
+	// 两点重合时方向未定义，直接返回起点
+	if (len <= 0.01f)
+	{
+		return ret;
+	}
+
+	ret.X = x1 + dx / len * dis;
+	ret.Y = y1 + dy / len * dis;
+	return ret;
+}
+
 void ZSGWS_T(DWORD hUnit, float x, float y)
 {
+	bool isLocalPlayerInWei = MyIsUnitEnemy(LocalHero, MyPlayer(0)); // 本地玩家在魏国
+	float xstart = MyGetUnitX(LocalHero), ystart = MyGetUnitY(LocalHero);
+	float xend = 0, yend = 0;
+
 	if (LocalHero == 0)
 	{
 		return;
@@ -41,7 +70,11 @@ void ZSGWS_T(DWORD hUnit, float x, float y)
 	// 当前英雄是张飞
 	if (MyGetUnitTypeId(LocalHero) == HERO_ID_ZF)
 	{
-		MyUseSkill(LocalHero, Action_ZF_V);
+		if (MyIsCanHurtMe(350, x, y) && MyIsSkillUseable(Action_ZF_V))
+		{
+			MyUseSkill(LocalHero, Action_ZF_V);
+			return;
+		}
 	}
 
 	if (MyUseItemTarget(LocalHero, ITEM_YZ, hUnit))
@@ -53,8 +86,6 @@ void ZSGWS_T(DWORD hUnit, float x, float y)
 			float ax = MyGetUnitX(hUnit);
 			float ay = MyGetUnitY(hUnit);
 			MyUseSkillLoc(LocalHero, Action_XUN_W, ax, ay);
-			// 用下面方法会desync
-			// MyIssueTargetOrderById(LocalHero, Action_XUN_W, hUnit);
 		}
 		return;
 	}
@@ -65,7 +96,12 @@ void ZSGWS_T(DWORD hUnit, float x, float y)
 		return;
 	}
 
-	Location loc = MyGetUnitFaceLoc(LocalHero, 700);
+	// 魏国泉水 7174.0,5581.0
+	// 蜀国泉水 -6976.0,-7872.0
+	// Location loc = MyGetUnitFaceLoc(LocalHero, 700);
+	xend = isLocalPlayerInWei ? 7174.0 : -6976.0;
+	yend = isLocalPlayerInWei ? 5581.0 : -7872.0;
+	Location loc = GetLocFromLineBetween2Point(xstart, ystart, xend, yend, 700);
 	if (MyUseItemLoc(LocalHero, ITEM_XX, loc.X, loc.Y))
 	{
 		// TextPrint(WideCharToUTF8(L"[|cFFFF9900W3CHelper|r]|cFF999999:|r触发|cFFCE0005[翔靴]|r躲技能!!!"));
@@ -254,6 +290,11 @@ void ProcessGameCmd(Unit *unit, Command *CommandData, DWORD targetUint)
 			// 当前英雄是荀彧
 			if (ITEM_XX == itemid)
 			{
+				if (MyUseItemTarget(LocalHero, ITEM_FZ, handle))
+				{
+					return;
+				}
+
 				if (MyGetUnitTypeId(LocalHero) == HERO_ID_XUN && MyIsCanHurtMe(490, ax, ay))
 				{
 					MyUseSkillLoc(LocalHero, Action_XUN_W, ax, ay);
@@ -278,7 +319,7 @@ void ProcessGameCmd(Unit *unit, Command *CommandData, DWORD targetUint)
 					{
 						if (!MyIsUnitMagicImmune(handle))
 						{
-							//TextPrint("魔免!!!");
+							// TextPrint("魔免!!!");
 							MyUseSkill(LocalHero, Action_T);
 						}
 					}
